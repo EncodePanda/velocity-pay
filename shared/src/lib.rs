@@ -26,6 +26,15 @@ pub const TOPIC_PAYMENT_STATUS_CHANGED: &str = "payment-status-changed";
 pub const SUB_PAYMENT_REQUESTED: &str = "payment-requested-sub";
 pub const SUB_PAYMENT_STATUS_CHANGED: &str = "payment-status-changed-sub";
 
+// ── Spanner resource path ───────────────────────────────────
+
+pub fn database_path() -> String {
+    format!(
+        "projects/{PROJECT_ID}/instances/{SPANNER_INSTANCE}\
+         /databases/{SPANNER_DATABASE}"
+    )
+}
+
 // ── Domain enums ────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
