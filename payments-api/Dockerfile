@@ -6,6 +6,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY shared/Cargo.toml shared/Cargo.toml
 COPY payments-api/Cargo.toml payments-api/Cargo.toml
+COPY payment-orchestrator/Cargo.toml payment-orchestrator/Cargo.toml
 
 # Create stub source files for dependency caching
 RUN mkdir -p shared/src && echo "pub fn _stub() {}" > shared/src/lib.rs \

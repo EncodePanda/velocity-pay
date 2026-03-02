@@ -1,0 +1,44 @@
+[package]
+name = "payment-orchestrator"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+shared = { path = "../shared" }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+futures-util = "0.3"
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# IDs
+uuid = { version = "1", features = ["v4"] }
+
+# Google Cloud
+google-cloud-spanner = { package = "gcloud-spanner", version = "1" }
+google-cloud-pubsub = { package = "gcloud-pubsub", version = "1" }
+google-cloud-googleapis = { package = "gcloud-googleapis", version = "1" }
+google-cloud-gax = { package = "gcloud-gax", version = "1" }
+
+# gRPC
+tonic = "0.14"
+tonic-prost = "0.14"
+prost = "0.14"
+
+# Error handling
+thiserror = "2"
+
+# Telemetry
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+opentelemetry = "0.31"
+opentelemetry_sdk = { version = "0.31", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "0.31", features = ["grpc-tonic", "metrics"] }
+tracing-opentelemetry = "0.32"
+
+[build-dependencies]
+tonic-build = "0.14"
+tonic-prost-build = "0.14"
