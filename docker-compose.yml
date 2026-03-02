@@ -105,6 +105,7 @@ services:
       PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       RISK_ENGINE_URL: http://risk-engine:50051
+      CUSTOMER_PROFILE_URL: http://customer-profile:3001
       RUST_LOG: info,payment_orchestrator=debug
     depends_on:
       spanner-init:
@@ -115,6 +116,8 @@ services:
         condition: service_started
       risk-engine:
         condition: service_started
+      customer-profile:
+        condition: service_started
 
   risk-engine:
     build:
@@ -124,6 +127,17 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       ORCHESTRATOR_CALLBACK_URL: http://payment-orchestrator:50051
       RUST_LOG: info,risk_engine=debug
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  customer-profile:
+    build:
+      context: .
+      dockerfile: customer-profile/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      RUST_LOG: info,customer_profile=debug
     depends_on:
       otel-collector:
         condition: service_started

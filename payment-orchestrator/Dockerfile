@@ -13,13 +13,15 @@ COPY payment-orchestrator/Cargo.toml payment-orchestrator/Cargo.toml
 COPY payment-orchestrator/build.rs payment-orchestrator/build.rs
 COPY risk-engine/Cargo.toml risk-engine/Cargo.toml
 COPY risk-engine/build.rs risk-engine/build.rs
+COPY customer-profile/Cargo.toml customer-profile/Cargo.toml
 COPY proto proto
 
 # Create stub source files for dependency caching
 RUN mkdir -p shared/src && echo "pub fn _stub() {}" > shared/src/lib.rs \
     && mkdir -p payments-api/src && echo "fn main() {}" > payments-api/src/main.rs \
     && mkdir -p payment-orchestrator/src && echo "fn main() {}" > payment-orchestrator/src/main.rs \
-    && mkdir -p risk-engine/src && echo "fn main() {}" > risk-engine/src/main.rs
+    && mkdir -p risk-engine/src && echo "fn main() {}" > risk-engine/src/main.rs \
+    && mkdir -p customer-profile/src && echo "fn main() {}" > customer-profile/src/main.rs
 RUN cargo build --release -p payment-orchestrator \
     && rm -rf shared/src payment-orchestrator/src \
     && rm -f target/release/deps/payment_orchestrator* \
