@@ -1,4 +1,12 @@
+mod id;
+
+use id::define_id;
 use serde::{Deserialize, Serialize};
+// ── Domain identifiers ───────────────────────────────────────
+
+define_id!(PaymentId);
+define_id!(UserId);
+define_id!(AccountId);
 
 // ── Project-wide constants ──────────────────────────────────
 
