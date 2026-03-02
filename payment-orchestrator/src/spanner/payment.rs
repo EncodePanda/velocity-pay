@@ -4,7 +4,7 @@ use google_cloud_spanner::client::Client as SpannerClient;
 use google_cloud_spanner::mutation::{insert, update};
 use google_cloud_spanner::statement::{Statement, ToKind};
 use google_cloud_spanner::value::CommitTimestamp;
-use shared::{AccountId, PaymentId, PaymentStatus, RiskDecision};
+use shared::{AccountId, PaymentId, PaymentStatus};
 use uuid::Uuid;
 
 use crate::error::OrchestratorError;
@@ -106,3 +106,71 @@ pub async fn update_payment_status(
     Ok(())
 }
 
+/// Atomically writes ledger entries and updates payment status
+/// to POSTED.
+pub async fn post_ledger_and_update_status(
+    spanner: &Arc<SpannerClient>,
+    payment_id: &PaymentId,
+    from_account: &AccountId,
+    to_account: &AccountId,
+    amount: f64,
+) -> Result<(), OrchestratorError> {
+    let ts = CommitTimestamp::new();
+    let debit_id = Uuid::new_v4().to_string();
+    let credit_id = Uuid::new_v4().to_string();
+    let neg_amount = -amount;
+    let status_str = PaymentStatus::Posted.as_str();
+
+    let debit = insert(
+        "ledger_entries",
+        &[
+            "entry_id",
+            "payment_id",
+            "account_id",
+            "delta",
+            "created_at",
+        ],
+        &[
+            &debit_id.as_str() as &dyn ToKind,
+            &payment_id.as_str() as &dyn ToKind,
+            &from_account.as_str() as &dyn ToKind,
+            &neg_amount as &dyn ToKind,
+            &ts as &dyn ToKind,
+        ],
+    );
+
+    let credit = insert(
+        "ledger_entries",
+        &[
+            "entry_id",
+            "payment_id",
+            "account_id",
+            "delta",
+            "created_at",
+        ],
+        &[
+            &credit_id.as_str() as &dyn ToKind,
+            &payment_id.as_str() as &dyn ToKind,
+            &to_account.as_str() as &dyn ToKind,
+            &amount as &dyn ToKind,
+            &ts as &dyn ToKind,
+        ],
+    );
+
+    let status_update = update(
+        "payments",
+        &["payment_id", "status", "updated_at"],
+        &[
+            &payment_id.as_str() as &dyn ToKind,
+            &status_str as &dyn ToKind,
+            &ts as &dyn ToKind,
+        ],
+    );
+
+    spanner
+        .apply(vec![debit, credit, status_update])
+        .await
+        .map_err(OrchestratorError::Spanner)?;
+
+    Ok(())
+}
