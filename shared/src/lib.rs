@@ -2,6 +2,8 @@ mod id;
 
 use id::define_id;
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
+
 // ── Domain identifiers ───────────────────────────────────────
 
 define_id!(PaymentId);
@@ -35,9 +37,65 @@ pub enum PaymentStatus {
     ReviewRequired,
 }
 
+impl PaymentStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Received => "RECEIVED",
+            Self::Processing => "PROCESSING",
+            Self::Posted => "POSTED",
+            Self::Rejected => "REJECTED",
+            Self::ReviewRequired => "REVIEW_REQUIRED",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "RECEIVED" => Some(Self::Received),
+            "PROCESSING" => Some(Self::Processing),
+            "POSTED" => Some(Self::Posted),
+            "REJECTED" => Some(Self::Rejected),
+            "REVIEW_REQUIRED" => Some(Self::ReviewRequired),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RiskDecision {
     Approved,
     Rejected,
     ReviewRequired,
+}
+
+// ── Wire types ──────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+pub struct CreatePaymentRequest {
+    pub user_id: UserId,
+    pub from_account: AccountId,
+    pub to_user_id: UserId,
+    pub amount: f64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Payment {
+    pub payment_id: PaymentId,
+    pub user_id: UserId,
+    pub from_account: AccountId,
+    pub to_user_id: UserId,
+    pub amount: f64,
+    pub status: PaymentStatus,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PaymentRequested {
+    pub payment_id: PaymentId,
+    pub user_id: UserId,
+    pub from_account: AccountId,
+    pub to_user_id: UserId,
+    pub amount: f64,
 }
