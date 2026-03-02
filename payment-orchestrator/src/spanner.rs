@@ -80,3 +80,29 @@ pub async fn read_payment(
             .map_err(|e| OrchestratorError::Internal(e.to_string()))?,
     })
 }
+
+pub async fn update_payment_status(
+    spanner: &Arc<SpannerClient>,
+    payment_id: &PaymentId,
+    status: PaymentStatus,
+) -> Result<(), OrchestratorError> {
+    let ts = CommitTimestamp::new();
+    let status_str = status.as_str();
+    let m = update(
+        "payments",
+        &["payment_id", "status", "updated_at"],
+        &[
+            &payment_id.as_str() as &dyn ToKind,
+            &status_str as &dyn ToKind,
+            &ts as &dyn ToKind,
+        ],
+    );
+
+    spanner
+        .apply(vec![m])
+        .await
+        .map_err(OrchestratorError::Spanner)?;
+
+    Ok(())
+}
+
