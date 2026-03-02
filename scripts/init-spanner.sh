@@ -38,7 +38,7 @@ curl -s -X POST "http://${EMULATOR_HOST}/v1/projects/local-project/instances/vel
   -d '{
     "createStatement": "CREATE DATABASE `velocity-db`",
     "extraStatements": [
-      "CREATE TABLE payments (payment_id STRING(36) NOT NULL, user_id STRING(36) NOT NULL, from_account STRING(36) NOT NULL, amount FLOAT64 NOT NULL, status STRING(20) NOT NULL, created_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true), updated_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (payment_id)",
+      "CREATE TABLE payments (payment_id STRING(36) NOT NULL, user_id STRING(36) NOT NULL, from_account STRING(36) NOT NULL, to_user_id STRING(36) NOT NULL, amount FLOAT64 NOT NULL, status STRING(20) NOT NULL, created_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true), updated_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (payment_id)",
       "CREATE TABLE ledger_entries (entry_id STRING(36) NOT NULL, payment_id STRING(36) NOT NULL, account_id STRING(36) NOT NULL, delta FLOAT64 NOT NULL, created_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (entry_id)",
       "CREATE TABLE risk_decisions (payment_id STRING(36) NOT NULL, decision STRING(20) NOT NULL, score FLOAT64 NOT NULL, reason_code STRING(50) NOT NULL, decided_at TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (payment_id)"
     ]
