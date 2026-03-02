@@ -28,7 +28,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use crate::risk_callback::CallbackServer;
 use crate::customer::StubCustomerProfile;
 use crate::proto::risk_callback_service_server::RiskCallbackServiceServer;
-use crate::risk::StubRiskEngine;
+use crate::risk::GrpcRiskEngine;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -82,8 +82,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    // ── Risk Engine ───────────────────────────────────
+    let risk_engine_url = std::env::var("RISK_ENGINE_URL")
+        .unwrap_or_else(|_| "http://risk-engine:50051".to_owned());
+    tracing::info!("Connecting to risk engine at {risk_engine_url}");
+    let risk_engine = GrpcRiskEngine::connect(&risk_engine_url).await?;
+
     // ── Stubs ────────────────────────────────────────
-    let risk_engine = StubRiskEngine;
     let customer_profile = StubCustomerProfile;
 
     // ── Subscriber loop ──────────────────────────────
