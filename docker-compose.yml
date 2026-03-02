@@ -95,3 +95,20 @@ services:
         condition: service_completed_successfully
       otel-collector:
         condition: service_started
+
+  payment-orchestrator:
+    build:
+      context: .
+      dockerfile: payment-orchestrator/Dockerfile
+    environment:
+      SPANNER_EMULATOR_HOST: spanner-emulator:9010
+      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      RUST_LOG: info,payment_orchestrator=debug
+    depends_on:
+      spanner-init:
+        condition: service_completed_successfully
+      pubsub-init:
+        condition: service_completed_successfully
+      otel-collector:
+        condition: service_started

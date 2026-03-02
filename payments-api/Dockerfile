@@ -2,15 +2,21 @@ FROM rust:1.88 AS builder
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y --no-install-recommends protobuf-compiler \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy workspace manifests for dependency caching
 COPY Cargo.toml Cargo.lock ./
 COPY shared/Cargo.toml shared/Cargo.toml
 COPY payments-api/Cargo.toml payments-api/Cargo.toml
 COPY payment-orchestrator/Cargo.toml payment-orchestrator/Cargo.toml
+COPY payment-orchestrator/build.rs payment-orchestrator/build.rs
+COPY proto proto
 
 # Create stub source files for dependency caching
 RUN mkdir -p shared/src && echo "pub fn _stub() {}" > shared/src/lib.rs \
-    && mkdir -p payments-api/src && echo "fn main() {}" > payments-api/src/main.rs
+    && mkdir -p payments-api/src && echo "fn main() {}" > payments-api/src/main.rs \
+    && mkdir -p payment-orchestrator/src && echo "fn main() {}" > payment-orchestrator/src/main.rs
 RUN cargo build --release -p payments-api \
     && rm -rf shared/src payments-api/src \
     && rm -f target/release/deps/payments_api* \
