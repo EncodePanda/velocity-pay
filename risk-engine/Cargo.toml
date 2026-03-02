@@ -1,0 +1,28 @@
+[package]
+name = "risk-engine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+
+# gRPC
+tonic = "0.14"
+tonic-prost = "0.14"
+prost = "0.14"
+
+# Simulated scoring
+rand = "0.9"
+
+# Telemetry
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+opentelemetry = "0.31"
+opentelemetry_sdk = { version = "0.31", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "0.31", features = ["grpc-tonic", "metrics"] }
+tracing-opentelemetry = "0.32"
+
+[build-dependencies]
+tonic-build = "0.14"
+tonic-prost-build = "0.14"

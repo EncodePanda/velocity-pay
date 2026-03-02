@@ -104,11 +104,26 @@ services:
       SPANNER_EMULATOR_HOST: spanner-emulator:9010
       PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      RISK_ENGINE_URL: http://risk-engine:50051
       RUST_LOG: info,payment_orchestrator=debug
     depends_on:
       spanner-init:
         condition: service_completed_successfully
       pubsub-init:
         condition: service_completed_successfully
+      otel-collector:
+        condition: service_started
+      risk-engine:
+        condition: service_started
+
+  risk-engine:
+    build:
+      context: .
+      dockerfile: risk-engine/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      ORCHESTRATOR_CALLBACK_URL: http://payment-orchestrator:50051
+      RUST_LOG: info,risk_engine=debug
+    depends_on:
       otel-collector:
         condition: service_started
