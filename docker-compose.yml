@@ -1,0 +1,76 @@
+services:
+  # ── Google Cloud Emulators ──────────────────────────────────
+
+  spanner-emulator:
+    image: gcr.io/cloud-spanner-emulator/emulator
+    ports:
+      - "9010:9010"
+      - "9020:9020"
+
+  spanner-init:
+    image: curlimages/curl
+    depends_on:
+      - spanner-emulator
+    volumes:
+      - ./scripts/init-spanner.sh:/init-spanner.sh:ro
+    entrypoint: ["/bin/sh", "/init-spanner.sh"]
+
+  pubsub-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085
+    ports:
+      - "8085:8085"
+
+  pubsub-init:
+    image: curlimages/curl
+    depends_on:
+      - pubsub-emulator
+    environment:
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+    volumes:
+      - ./scripts/init-pubsub.sh:/init-pubsub.sh:ro
+    entrypoint: ["/bin/sh", "/init-pubsub.sh"]
+
+  # ── Observability Stack ────────────────────────────────────
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    volumes:
+      - ./jaeger-ui.json:/etc/jaeger/jaeger-ui.json
+    command: ["--query.ui-config=/etc/jaeger/jaeger-ui.json"]
+    ports:
+      - "16686:16686"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    volumes:
+      - ./otel-collector-config.yml:/etc/otelcol-contrib/config.yaml
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    depends_on:
+      - jaeger
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:latest
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports:
+      - "4000:3000"
+    depends_on:
+      - prometheus
+      - jaeger
