@@ -60,8 +60,7 @@ pub async fn create_payment(
 ) -> Result<impl IntoResponse, ApiError> {
     let Json(req) = body?;
 
-    let payment_id =
-        payments::create(&state.spanner, &state.publisher, req).await?;
+    let payment_id = payments::create(&state.spanner, &state.publisher, req).await?;
 
     Ok((
         StatusCode::ACCEPTED,

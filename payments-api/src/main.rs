@@ -22,7 +22,6 @@ use crate::state::AppState;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-
     // ── Telemetry ────────────────────────────────────
     let providers = otel::init_providers()?;
 

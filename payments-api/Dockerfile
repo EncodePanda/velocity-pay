@@ -1,0 +1,34 @@
+FROM rust:1.88 AS builder
+
+WORKDIR /app
+
+# Copy workspace manifests for dependency caching
+COPY Cargo.toml Cargo.lock ./
+COPY shared/Cargo.toml shared/Cargo.toml
+COPY payments-api/Cargo.toml payments-api/Cargo.toml
+
+# Create stub source files for dependency caching
+RUN mkdir -p shared/src && echo "pub fn _stub() {}" > shared/src/lib.rs \
+    && mkdir -p payments-api/src && echo "fn main() {}" > payments-api/src/main.rs
+RUN cargo build --release -p payments-api \
+    && rm -rf shared/src payments-api/src \
+    && rm -f target/release/deps/payments_api* \
+    && rm -f target/release/deps/shared* \
+    && rm -f target/release/deps/libshared* \
+    && rm -f target/release/payments-api
+
+# Copy real source
+COPY shared/src shared/src
+COPY payments-api/src payments-api/src
+RUN cargo build --release -p payments-api
+
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/target/release/payments-api /usr/local/bin/payments-api
+
+EXPOSE 3000
+CMD ["payments-api"]
