@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package risk;
+
+// Implemented by Risk Engine, called by Orchestrator.
+service RiskEngineService {
+    rpc EvaluatePayment(EvaluatePaymentRequest) returns (EvaluatePaymentAck);
+}
+
+// Implemented by Orchestrator, called by Risk Engine.
+service RiskCallbackService {
+    rpc SubmitDecision(RiskDecisionResult) returns (RiskDecisionAck);
+}
+
+message EvaluatePaymentRequest {
+    string payment_id = 1;
+    string user_id = 2;
+    string from_account = 3;
+    string to_user_id = 4;
+    double amount = 5;
+}
+
+message EvaluatePaymentAck {}
+
+enum Decision {
+    DECISION_UNSPECIFIED = 0;
+    DECISION_APPROVED = 1;
+    DECISION_REJECTED = 2;
+    DECISION_REVIEW_REQUIRED = 3;
+}
+
+message RiskDecisionResult {
+    string payment_id = 1;
+    Decision decision = 2;
+    double score = 3;
+    string reason_code = 4;
+}
+
+message RiskDecisionAck {}
