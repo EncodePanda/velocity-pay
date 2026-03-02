@@ -108,3 +108,10 @@ pub struct PaymentRequested {
     pub to_user_id: UserId,
     pub amount: f64,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PaymentStatusChanged {
+    pub payment_id: PaymentId,
+    pub status: PaymentStatus,
+    pub reason_code: Option<String>,
+}
