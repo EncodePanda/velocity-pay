@@ -1,5 +1,6 @@
 mod risk_callback;
 mod customer;
+mod customer_http;
 mod error;
 mod orchestrator;
 mod otel;
@@ -26,7 +27,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::risk_callback::CallbackServer;
-use crate::customer::StubCustomerProfile;
+use crate::customer_http::HttpCustomerProfile;
 use crate::proto::risk_callback_service_server::RiskCallbackServiceServer;
 use crate::risk::GrpcRiskEngine;
 
@@ -88,8 +89,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("Connecting to risk engine at {risk_engine_url}");
     let risk_engine = GrpcRiskEngine::connect(&risk_engine_url).await?;
 
-    // ── Stubs ────────────────────────────────────────
-    let customer_profile = StubCustomerProfile;
+    // ── Customer Profile ─────────────────────────────
+    let customer_profile_url = std::env::var("CUSTOMER_PROFILE_URL")
+        .unwrap_or_else(|_| "http://customer-profile:3001".to_owned());
+    tracing::info!("Customer profile at {customer_profile_url}");
+    let customer_profile = HttpCustomerProfile::new(customer_profile_url);
 
     // ── Subscriber loop ──────────────────────────────
     tracing::info!("Subscribing to '{}'", shared::SUB_PAYMENT_REQUESTED);
