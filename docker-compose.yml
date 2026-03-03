@@ -33,13 +33,13 @@ services:
 
   # ── Observability Stack ────────────────────────────────────
 
-  jaeger:
-    image: jaegertracing/all-in-one:latest
+  tempo:
+    image: grafana/tempo:2.6.1
     volumes:
-      - ./jaeger-ui.json:/etc/jaeger/jaeger-ui.json
-    command: ["--query.ui-config=/etc/jaeger/jaeger-ui.json"]
+      - ./tempo-config.yml:/etc/tempo/config.yaml:ro
+    command: ["-config.file=/etc/tempo/config.yaml"]
     ports:
-      - "16686:16686"
+      - "3200:3200"
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
@@ -50,7 +50,7 @@ services:
       - "4318:4318"
       - "8889:8889"
     depends_on:
-      - jaeger
+      - tempo
 
   prometheus:
     image: prom/prometheus:latest
@@ -73,7 +73,7 @@ services:
       - "4000:3000"
     depends_on:
       - prometheus
-      - jaeger
+      - tempo
 
   # ── Services ───────────────────────────────────────────────
 

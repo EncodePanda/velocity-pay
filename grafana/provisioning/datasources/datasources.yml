@@ -8,8 +8,17 @@ datasources:
     isDefault: true
     editable: true
 
-  - name: Jaeger
-    type: jaeger
+  - name: Tempo
+    type: tempo
     access: proxy
-    url: http://jaeger:16686
+    url: http://tempo:3200
     editable: true
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: ''
+      tracesToMetrics:
+        datasourceUid: ''
+      nodeGraph:
+        enabled: true
+      spanBar:
+        type: Tag
