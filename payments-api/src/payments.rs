@@ -7,7 +7,7 @@ use google_cloud_spanner::client::Client as SpannerClient;
 use google_cloud_spanner::mutation::insert;
 use google_cloud_spanner::statement::{Statement, ToKind};
 use google_cloud_spanner::value::CommitTimestamp;
-use tracing::instrument;
+use tracing::{instrument, Instrument};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
@@ -109,14 +109,18 @@ async fn publish_payment_requested(
         propagator.inject_context(&tracing::Span::current().context(), &mut attributes);
     });
 
-    publisher
+    let awaiter = publisher
         .publish(PubsubMessage {
             data: payload.into(),
             attributes,
             ..Default::default()
         })
-        .await
+        .instrument(tracing::info_span!("publish"))
+        .await;
+
+    awaiter
         .get()
+        .instrument(tracing::info_span!("ack"))
         .await
         .map_err(ApiError::PubSub)?;
 
