@@ -1,6 +1,9 @@
+use opentelemetry::propagation::Injector;
 use shared::{AccountId, PaymentId, RiskDecision, UserId};
+use tonic::metadata::{MetadataKey, MetadataMap, MetadataValue};
 use tonic::Request;
 use tracing::instrument;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::error::OrchestratorError;
 use crate::proto::risk_engine_service_client::RiskEngineServiceClient;
@@ -48,14 +51,24 @@ impl RiskEngine for GrpcRiskEngine {
     #[instrument(skip_all, fields(payment_id = %req.payment_id))]
     async fn evaluate(&self, req: RiskRequest) -> Result<RiskResponse, OrchestratorError> {
         let mut client = self.client.clone();
+
+        let mut grpc_request = Request::new(EvaluatePaymentRequest {
+            payment_id: req.payment_id.to_string(),
+            user_id: req.user_id.to_string(),
+            from_account: req.from_account.to_string(),
+            to_user_id: req.to_user_id.to_string(),
+            amount: req.amount,
+        });
+
+        opentelemetry::global::get_text_map_propagator(|propagator| {
+            propagator.inject_context(
+                &tracing::Span::current().context(),
+                &mut MetadataInjector(grpc_request.metadata_mut()),
+            );
+        });
+
         let resp = client
-            .evaluate_payment(Request::new(EvaluatePaymentRequest {
-                payment_id: req.payment_id.to_string(),
-                user_id: req.user_id.to_string(),
-                from_account: req.from_account.to_string(),
-                to_user_id: req.to_user_id.to_string(),
-                amount: req.amount,
-            }))
+            .evaluate_payment(grpc_request)
             .await
             .map_err(|e| OrchestratorError::RiskEngine(e.to_string()))?;
 
@@ -77,5 +90,17 @@ impl RiskEngine for GrpcRiskEngine {
             score: result.score,
             reason_code: result.reason_code,
         })
+    }
+}
+
+// ── Trace-context helpers ───────────────────────────────────
+
+struct MetadataInjector<'a>(&'a mut MetadataMap);
+
+impl Injector for MetadataInjector<'_> {
+    fn set(&mut self, key: &str, value: String) {
+        if let (Ok(k), Ok(v)) = (key.parse::<MetadataKey<_>>(), value.parse::<MetadataValue<_>>()) {
+            self.0.insert(k, v);
+        }
     }
 }
