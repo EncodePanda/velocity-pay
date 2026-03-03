@@ -41,6 +41,18 @@ pub async fn create(
     let payment_id = PaymentId::new(Uuid::new_v4().to_string());
     tracing::Span::current().record("payment_id", payment_id.as_str());
 
+    insert_payment(spanner, &payment_id, &req).await?;
+    publish_payment_requested(publisher, payment_id.clone(), req).await?;
+
+    Ok(payment_id)
+}
+
+#[instrument(skip_all)]
+async fn insert_payment(
+    spanner: &Arc<SpannerClient>,
+    payment_id: &PaymentId,
+    req: &CreatePaymentRequest,
+) -> Result<(), ApiError> {
     let status_str = PaymentStatus::Received.as_str();
     let ts = CommitTimestamp::new();
     let m = insert(
@@ -68,15 +80,23 @@ pub async fn create(
     );
 
     match spanner.apply(vec![m]).await {
-        Ok(_) => {}
-        Err(e) if is_already_exists(&e) => {
-            return Err(ApiError::DuplicatePayment(payment_id.to_string()));
+        Ok(_) => {
+            tracing::info!("payment persisted to spanner");
+            Ok(())
         }
-        Err(e) => return Err(ApiError::Spanner(e)),
+        Err(e) if is_already_exists(&e) => Err(ApiError::DuplicatePayment(payment_id.to_string())),
+        Err(e) => Err(ApiError::Spanner(e)),
     }
+}
 
+#[instrument(skip_all)]
+async fn publish_payment_requested(
+    publisher: &Publisher,
+    payment_id: PaymentId,
+    req: CreatePaymentRequest,
+) -> Result<(), ApiError> {
     let event = PaymentRequested {
-        payment_id: payment_id.clone(),
+        payment_id,
         user_id: req.user_id,
         from_account: req.from_account,
         to_user_id: req.to_user_id,
@@ -100,9 +120,9 @@ pub async fn create(
         .await
         .map_err(ApiError::PubSub)?;
 
-    tracing::info!("payment created and event published");
+    tracing::info!("payment_requested event published");
 
-    Ok(payment_id)
+    Ok(())
 }
 
 #[instrument(skip(spanner))]
