@@ -125,7 +125,6 @@ services:
       dockerfile: risk-engine/Dockerfile
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      ORCHESTRATOR_CALLBACK_URL: http://payment-orchestrator:50051
       RUST_LOG: info,risk_engine=debug
     depends_on:
       otel-collector:

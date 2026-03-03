@@ -2,14 +2,8 @@ syntax = "proto3";
 
 package risk;
 
-// Implemented by Risk Engine, called by Orchestrator.
 service RiskEngineService {
-    rpc EvaluatePayment(EvaluatePaymentRequest) returns (EvaluatePaymentAck);
-}
-
-// Implemented by Orchestrator, called by Risk Engine.
-service RiskCallbackService {
-    rpc SubmitDecision(RiskDecisionResult) returns (RiskDecisionAck);
+    rpc EvaluatePayment(EvaluatePaymentRequest) returns (RiskDecisionResult);
 }
 
 message EvaluatePaymentRequest {
@@ -19,8 +13,6 @@ message EvaluatePaymentRequest {
     string to_user_id = 4;
     double amount = 5;
 }
-
-message EvaluatePaymentAck {}
 
 enum Decision {
     DECISION_UNSPECIFIED = 0;
@@ -35,5 +27,3 @@ message RiskDecisionResult {
     double score = 3;
     string reason_code = 4;
 }
-
-message RiskDecisionAck {}

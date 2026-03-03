@@ -31,13 +31,13 @@ All of this happens in under a second.
        │ publishes PaymentRequested
        ▼
 ┌──────────────────┐       gRPC        ┌─────────────┐
-│    Payment       │ ◄───────────────► │ Risk Engine  │
-│  Orchestrator    │                   │  (scoring)   │
+│    Payment       │ ◄───────────────► │ Risk Engine │
+│  Orchestrator    │                   │  (scoring)  │
 │  (async core)    │       HTTP        └─────────────┘
 │                  │ ◄───────────────► ┌─────────────────────┐
-└──────┬───────────┘                   │ Customer Profile     │
-       │                               │  (limits, KYC, accts)│
-       │ publishes PaymentStatusChanged └─────────────────────┘
+└──────┬───────────┘                   │ Customer Profile    │
+       │                               │ (limits, KYC, accts)│
+       │ publish  PaymentStatusChanged └─────────────────────┘
        ▼
    ┌────────┐
    │Spanner │  ← transactional ledger writes
@@ -50,8 +50,8 @@ All of this happens in under a second.
   processing happens asynchronously via event-driven orchestration
 - **Event-driven workflow** — services communicate through Pub/Sub events,
   keeping them decoupled and independently deployable
-- **Real-time risk scoring** — every payment is evaluated for fraud before
-  posting, using a low-latency gRPC contract
+- **Synchronous risk scoring** — every payment is evaluated for fraud before
+  posting via a synchronous gRPC call; the decision is returned inline
 - **Customer entitlement checks** — account ownership, daily limits, and
   KYC flags are validated before any money moves
 - **Transactional consistency** — ledger debits and credits are written
@@ -64,9 +64,9 @@ All of this happens in under a second.
 ## Payment Lifecycle
 
 ```
-RECEIVED → PROCESSING → POSTED
-                      → REJECTED
-                      → REVIEW_REQUIRED
+RECEIVED → POSTED
+         → REJECTED
+         → REVIEW_REQUIRED
 ```
 
 ## Failure Scenarios
@@ -82,5 +82,5 @@ RECEIVED → PROCESSING → POSTED
 - **Language:** Rust (Tokio async runtime)
 - **Protocols:** HTTP (Axum), gRPC (Tonic), Pub/Sub
 - **Database:** Google Cloud Spanner
-- **Observability:** OpenTelemetry → Jaeger + Prometheus + Grafana
+- **Observability:** OpenTelemetry → Grafana Tempo + Prometheus + Grafana
 - **Infrastructure:** Docker Compose with GCP emulators

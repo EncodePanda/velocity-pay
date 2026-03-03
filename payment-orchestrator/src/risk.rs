@@ -1,19 +1,12 @@
-use shared::{AccountId, PaymentId, UserId};
+use shared::{AccountId, PaymentId, RiskDecision, UserId};
 use tonic::Request;
 use tracing::instrument;
 
 use crate::error::OrchestratorError;
 use crate::proto::risk_engine_service_client::RiskEngineServiceClient;
-use crate::proto::EvaluatePaymentRequest;
+use crate::proto::{Decision, EvaluatePaymentRequest};
 
-// ── Trait ────────────────────────────────────────────────────
-
-pub trait RiskEngine: Send + Sync {
-    fn submit(
-        &self,
-        req: RiskRequest,
-    ) -> impl Future<Output = Result<(), OrchestratorError>> + Send;
-}
+// ── Types ───────────────────────────────────────────────────
 
 pub struct RiskRequest {
     pub payment_id: PaymentId,
@@ -21,6 +14,21 @@ pub struct RiskRequest {
     pub from_account: AccountId,
     pub to_user_id: UserId,
     pub amount: f64,
+}
+
+pub struct RiskResponse {
+    pub decision: RiskDecision,
+    pub score: f64,
+    pub reason_code: String,
+}
+
+// ── Trait ────────────────────────────────────────────────────
+
+pub trait RiskEngine: Send + Sync {
+    fn evaluate(
+        &self,
+        req: RiskRequest,
+    ) -> impl Future<Output = Result<RiskResponse, OrchestratorError>> + Send;
 }
 
 // ── gRPC implementation ─────────────────────────────────────
@@ -38,9 +46,9 @@ impl GrpcRiskEngine {
 
 impl RiskEngine for GrpcRiskEngine {
     #[instrument(skip_all, fields(payment_id = %req.payment_id))]
-    async fn submit(&self, req: RiskRequest) -> Result<(), OrchestratorError> {
+    async fn evaluate(&self, req: RiskRequest) -> Result<RiskResponse, OrchestratorError> {
         let mut client = self.client.clone();
-        client
+        let resp = client
             .evaluate_payment(Request::new(EvaluatePaymentRequest {
                 payment_id: req.payment_id.to_string(),
                 user_id: req.user_id.to_string(),
@@ -51,6 +59,23 @@ impl RiskEngine for GrpcRiskEngine {
             .await
             .map_err(|e| OrchestratorError::RiskEngine(e.to_string()))?;
 
-        Ok(())
+        let result = resp.into_inner();
+
+        let decision = match Decision::try_from(result.decision) {
+            Ok(Decision::Approved) => RiskDecision::Approved,
+            Ok(Decision::Rejected) => RiskDecision::Rejected,
+            Ok(Decision::ReviewRequired) => RiskDecision::ReviewRequired,
+            _ => {
+                return Err(OrchestratorError::RiskEngine(
+                    "unknown decision value".to_owned(),
+                ));
+            }
+        };
+
+        Ok(RiskResponse {
+            decision,
+            score: result.score,
+            reason_code: result.reason_code,
+        })
     }
 }

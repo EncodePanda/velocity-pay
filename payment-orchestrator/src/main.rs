@@ -1,4 +1,3 @@
-mod risk_callback;
 mod customer;
 mod customer_http;
 mod error;
@@ -19,19 +18,17 @@ use opentelemetry::trace::TraceContextExt;
 use tracing::Instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use google_cloud_pubsub::client::{Client as PubSubClient, ClientConfig as PubSubConfig};
+use google_cloud_pubsub::publisher::Publisher;
 use google_cloud_spanner::client::{
     Client as SpannerClient, ClientConfig as SpannerConfig,
 };
 use opentelemetry::trace::TracerProvider;
-use tonic::transport::Server;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::risk_callback::CallbackServer;
 use crate::customer_http::HttpCustomerProfile;
-use crate::proto::risk_callback_service_server::RiskCallbackServiceServer;
 use crate::risk::GrpcRiskEngine;
 
 #[tokio::main]
@@ -67,25 +64,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let subscription = pubsub.subscription(shared::SUB_PAYMENT_REQUESTED);
     tracing::info!("Pub/Sub ready");
 
-    // ── gRPC callback server ─────────────────────────
-    let callback_server = CallbackServer {
-        spanner: spanner.clone(),
-        publisher: publisher.clone(),
-    };
-
-    let grpc_addr = "0.0.0.0:50051".parse()?;
-    tracing::info!("gRPC callback server on {grpc_addr}");
-
-    tokio::spawn(async move {
-        if let Err(e) = Server::builder()
-            .add_service(RiskCallbackServiceServer::new(callback_server))
-            .serve(grpc_addr)
-            .await
-        {
-            tracing::error!("gRPC server error: {e}");
-        }
-    });
-
     // ── Risk Engine ───────────────────────────────────
     let risk_engine_url = std::env::var("RISK_ENGINE_URL")
         .unwrap_or_else(|_| "http://risk-engine:50051".to_owned());
@@ -105,6 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ = run_subscriber(
             spanner,
             subscription,
+            &publisher,
             &risk_engine,
             &customer_profile,
         ) => {}
@@ -122,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 async fn run_subscriber<R: risk::RiskEngine, C: customer::CustomerProfile>(
     spanner: Arc<SpannerClient>,
     subscription: google_cloud_pubsub::subscription::Subscription,
+    publisher: &Publisher,
     risk_engine: &R,
     customer_profile: &C,
 ) {
@@ -154,6 +134,7 @@ async fn run_subscriber<R: risk::RiskEngine, C: customer::CustomerProfile>(
 
         match orchestrator::process_payment_requested(
             &spanner,
+            publisher,
             risk_engine,
             customer_profile,
             event,

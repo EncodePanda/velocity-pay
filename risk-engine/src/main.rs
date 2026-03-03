@@ -32,14 +32,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     // ── Config ───────────────────────────────────────
-    let callback_url = std::env::var("ORCHESTRATOR_CALLBACK_URL")
-        .unwrap_or_else(|_| "http://payment-orchestrator:50051".to_owned());
-
-    let engine = Engine::new(callback_url.clone());
+    let engine = Engine::new();
 
     let addr = "0.0.0.0:50051".parse()?;
     tracing::info!("Risk engine listening on {addr}");
-    tracing::info!("Callback target: {callback_url}");
 
     Server::builder()
         .add_service(RiskEngineServiceServer::new(engine))
