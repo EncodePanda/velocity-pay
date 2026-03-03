@@ -27,5 +27,9 @@ pub fn init_providers() -> Result<Providers, Box<dyn std::error::Error>> {
         .with_resource(resource)
         .build();
 
+    opentelemetry::global::set_text_map_propagator(
+        opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+    );
+
     Ok(Providers { tracer, meter })
 }

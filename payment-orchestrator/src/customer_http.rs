@@ -1,7 +1,10 @@
+use std::collections::HashMap;
+
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use shared::{AccountId, UserId};
 use tracing::instrument;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::customer::{CustomerProfile, EntitlementRequest, EntitlementResponse};
 use crate::error::OrchestratorError;
@@ -55,10 +58,20 @@ impl CustomerProfile for HttpCustomerProfile {
             amount: req.amount,
         };
 
-        let resp = self
-            .client
-            .post(&url)
-            .json(&wire_req)
+        let mut trace_headers = HashMap::new();
+        opentelemetry::global::get_text_map_propagator(|propagator| {
+            propagator.inject_context(
+                &tracing::Span::current().context(),
+                &mut trace_headers,
+            );
+        });
+
+        let mut request = self.client.post(&url).json(&wire_req);
+        for (key, value) in &trace_headers {
+            request = request.header(key.as_str(), value.as_str());
+        }
+
+        let resp = request
             .send()
             .await
             .map_err(|e| OrchestratorError::CustomerProfile(e.to_string()))?;

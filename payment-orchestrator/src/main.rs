@@ -15,6 +15,9 @@ pub mod proto {
 use std::sync::Arc;
 
 use futures_util::StreamExt;
+use opentelemetry::trace::TraceContextExt;
+use tracing::Instrument;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use google_cloud_pubsub::client::{Client as PubSubClient, ClientConfig as PubSubConfig};
 use google_cloud_spanner::client::{
     Client as SpannerClient, ClientConfig as SpannerConfig,
@@ -143,12 +146,19 @@ async fn run_subscriber<R: risk::RiskEngine, C: customer::CustomerProfile>(
                 }
             };
 
+        let producer_cx = opentelemetry::global::get_text_map_propagator(|propagator| {
+            propagator.extract(&message.message.attributes)
+        });
+        let process_span = tracing::info_span!("process_payment_event");
+        process_span.add_link(producer_cx.span().span_context().clone());
+
         match orchestrator::process_payment_requested(
             &spanner,
             risk_engine,
             customer_profile,
             event,
         )
+        .instrument(process_span)
         .await
         {
             Ok(()) => {

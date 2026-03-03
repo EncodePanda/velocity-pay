@@ -87,7 +87,7 @@ services:
       SPANNER_EMULATOR_HOST: spanner-emulator:9010
       PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      RUST_LOG: info,payments_api=debug
+      RUST_LOG: info,payments_api=debug,otel::tracing=trace
     depends_on:
       spanner-init:
         condition: service_completed_successfully
@@ -137,7 +137,7 @@ services:
       dockerfile: customer-profile/Dockerfile
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
-      RUST_LOG: info,customer_profile=debug
+      RUST_LOG: info,customer_profile=debug,otel::tracing=trace
     depends_on:
       otel-collector:
         condition: service_started

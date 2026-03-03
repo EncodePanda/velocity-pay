@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use google_cloud_googleapis::pubsub::v1::PubsubMessage;
@@ -7,6 +8,7 @@ use google_cloud_spanner::mutation::insert;
 use google_cloud_spanner::statement::{Statement, ToKind};
 use google_cloud_spanner::value::CommitTimestamp;
 use tracing::instrument;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
 use crate::error::{ApiError, is_already_exists};
@@ -82,9 +84,15 @@ pub async fn create(
     };
     let payload = serde_json::to_vec(&event)?;
 
+    let mut attributes = HashMap::new();
+    opentelemetry::global::get_text_map_propagator(|propagator| {
+        propagator.inject_context(&tracing::Span::current().context(), &mut attributes);
+    });
+
     publisher
         .publish(PubsubMessage {
             data: payload.into(),
+            attributes,
             ..Default::default()
         })
         .await
