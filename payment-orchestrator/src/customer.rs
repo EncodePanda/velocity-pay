@@ -18,6 +18,7 @@ pub struct EntitlementRequest {
     pub amount: f64,
 }
 
+#[allow(dead_code)]
 pub struct EntitlementResponse {
     pub account_valid: bool,
     pub within_limits: bool,
