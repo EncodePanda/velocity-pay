@@ -7,7 +7,7 @@ use google_cloud_spanner::client::Client as SpannerClient;
 use google_cloud_spanner::mutation::insert;
 use google_cloud_spanner::statement::{Statement, ToKind};
 use google_cloud_spanner::value::CommitTimestamp;
-use tracing::{instrument, Instrument};
+use tracing::{Instrument, instrument};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
@@ -84,7 +84,9 @@ async fn insert_payment(
             tracing::info!("payment persisted to spanner");
             Ok(())
         }
-        Err(e) if is_already_exists(&e) => Err(ApiError::DuplicatePayment(payment_id.to_string())),
+        Err(e) if is_already_exists(&e) => {
+            Err(ApiError::DuplicatePayment(payment_id.to_string()))
+        }
         Err(e) => Err(ApiError::Spanner(e)),
     }
 }
@@ -120,7 +122,7 @@ async fn publish_payment_requested(
 
     awaiter
         .get()
-        .instrument(tracing::info_span!("ack"))
+        .instrument(tracing::info_span!("acknowledge"))
         .await
         .map_err(ApiError::PubSub)?;
 
