@@ -6,8 +6,11 @@ use google_cloud_spanner::statement::ToKind;
 use google_cloud_spanner::value::CommitTimestamp;
 use shared::{PaymentId, RiskDecision};
 
+use tracing::instrument;
+
 use crate::error::OrchestratorError;
 
+#[instrument(skip_all, fields(%payment_id))]
 pub async fn store_risk_decision(
     spanner: &Arc<SpannerClient>,
     payment_id: &PaymentId,

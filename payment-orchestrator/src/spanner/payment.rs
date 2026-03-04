@@ -7,8 +7,11 @@ use google_cloud_spanner::value::CommitTimestamp;
 use shared::{AccountId, PaymentId, PaymentStatus};
 use uuid::Uuid;
 
+use tracing::instrument;
+
 use crate::error::OrchestratorError;
 
+#[instrument(skip_all, fields(%payment_id))]
 pub async fn read_payment_status(
     spanner: &Arc<SpannerClient>,
     payment_id: &PaymentId,
@@ -44,6 +47,7 @@ pub struct PaymentRow {
     pub amount: f64,
 }
 
+#[instrument(skip_all, fields(%payment_id))]
 pub async fn read_payment(
     spanner: &Arc<SpannerClient>,
     payment_id: &PaymentId,
@@ -81,6 +85,7 @@ pub async fn read_payment(
     })
 }
 
+#[instrument(skip_all, fields(%payment_id, status = status.as_str()))]
 pub async fn update_payment_status(
     spanner: &Arc<SpannerClient>,
     payment_id: &PaymentId,
@@ -108,6 +113,7 @@ pub async fn update_payment_status(
 
 /// Atomically writes ledger entries and updates payment status
 /// to POSTED.
+#[instrument(skip_all, fields(%payment_id))]
 pub async fn post_ledger_and_update_status(
     spanner: &Arc<SpannerClient>,
     payment_id: &PaymentId,
